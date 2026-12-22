@@ -1,7 +1,26 @@
-# xed Scratch Tabs
+# xed extensions
 
-A plugin for [xed](https://github.com/linuxmint/xed) (Linux Mint's text editor) that keeps your
-unsaved "Unsaved Document" tabs across restarts, like Notepad++.
+Two plugins for [xed](https://github.com/linuxmint/xed), Linux Mint's text editor. Each works on its
+own; together they bring back everything you had open.
+
+- **Restore Tabs** reopens the files that were open when xed was last closed.
+- **Scratch Tabs** keeps your unsaved "Unsaved Document" tabs across restarts, like Notepad++.
+
+## Restore Tabs
+
+- Closing a window (× or Ctrl+Q) saves its list of files. The next time xed starts, they reopen in
+  the same order.
+- Starting xed with a file (e.g. double-click) opens that file first and keeps it in front.
+- With several windows, the last one closed wins. Only the first window restores.
+- Files that were deleted or moved are skipped.
+- Unsaved edits to named files are not kept; xed still asks about them.
+- After a crash or a forced logout, you get the list from the last normal close.
+
+The list is `~/.local/share/xed/restore-tabs.json` (or under `$XDG_DATA_HOME`), readable only by you.
+It replaces [xed-restore-tabs-plugin](https://github.com/tudo75/xed-restore-tabs-plugin); don't
+enable both.
+
+## Scratch Tabs
 
 - **New tab (Ctrl+N), type, quit.** No "Save changes?" prompt for scratch tabs. Next time xed
   starts, they come back with their text, still marked unsaved, after the files Restore Tabs reopens.
@@ -14,14 +33,15 @@ unsaved "Unsaved Document" tabs across restarts, like Notepad++.
 
 ## Install
 
-Requires xed with Python plugin support (xed 3.8 on Linux Mint has it).
+Needs only xed with Python plugin support, as shipped by Linux Mint (tested on xed 3.9.5). There is
+nothing to compile and no extra package to install.
 
 ```sh
-make install      # symlinks the plugin into ~/.local/share/xed/plugins/
+make install      # symlinks both plugins into ~/.local/share/xed/plugins/
 ```
 
-Restart xed, then enable **Scratch Tabs** in Edit → Preferences → Plugins.
-`make uninstall` removes it.
+Restart xed, then enable **Restore Tabs** and **Scratch Tabs** in Edit → Preferences → Plugins.
+`make uninstall` removes both.
 
 ## Where notes live
 
@@ -43,14 +63,14 @@ If `index.json` is lost or damaged, every `.txt` note is still restored.
 ## Tests
 
 ```sh
-make test     # storage unit tests
+make test     # storage unit tests (both plugins)
 make itest    # end-to-end: real xed, headless
 ```
 
 `make itest` runs a real xed with the Broadway backend in a throwaway sandbox (its own HOME,
 settings and D-Bus session), driven by a test-only plugin in `tests/integration/driver/`. It never
 touches your own xed session, settings or files. It needs `broadwayd` (from GTK 3) and
-`dbus-run-session`, and takes about 2 minutes. It covers saving and debouncing, restore order and
+`dbus-run-session`, and takes about 4 minutes. It covers reopening files, saving and debouncing, restore order and
 startup, quitting and cancelling, closing tabs and windows, moving tabs, Save As, and surviving
 `kill -9`.
 
@@ -59,10 +79,6 @@ startup, quitting and cancelling, closing tabs and windows, moving tabs, Save As
 - **Logout/shutdown with xed open:** xed blocks logout while any tab is unsaved, and scratch
   tabs stay marked unsaved, so you may get xed's prompt there. Your notes survive
   "Close without saving".
-- **Restore Tabs quirk (not this plugin):** after launching xed with a file (e.g. double-click),
-  Restore Tabs closes the first new tab you open. This plugin works around it for restored
-  notes; a brand-new Ctrl+N tab may still get closed once.
-- Restore Tabs only records its file list when a window is closed with ×, not on Ctrl+Q.
 - Only untitled tabs are kept; cursor position, highlighting mode and undo history are not.
 - While the plugin is disabled, closing or saving a scratch tab doesn't remove its note, so it
   comes back when the plugin is re-enabled.

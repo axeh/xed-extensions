@@ -1,0 +1,8 @@
+[Plugin]
+Loader=python3
+Module=restore_tabs
+IAge=3
+Name=Restore Tabs
+Description=Reopen the files that were open when xed was last closed
+Authors=Alen Huskic <alen.huskic@codemine.hr>
+Copyright=Copyright © 2026 Alen Huskic

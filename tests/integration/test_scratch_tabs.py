@@ -69,7 +69,7 @@ def scenario(d):
         self.assertEqual(texts, {})
 
 
-# Window × (Restore Tabs only records its file list on delete-event).
+# Window ×.
 CLOSE_WINDOW = '''
     d.close_window()
     yield 800
@@ -91,7 +91,6 @@ class RestoreTest(SandboxTest):
         self.run_xed('''
 def scenario(d):
     yield 500
-    d.new_tab("")  # Restore Tabs closes the first new tab after launching with a file
     d.new_tab("one")
     d.new_tab("two")
     yield 300
@@ -110,7 +109,7 @@ def scenario(d):
         self.assertEqual(len(order), 2)
 
     def test_m4_no_extra_empty_tab_on_plain_start(self):
-        # Without Restore Tabs, xed opens an empty "Unsaved Document 1" at startup.
+        # xed opens an empty "Unsaved Document 1" at startup; the note must reuse it.
         self.sb.cleanup()
         self.sb = XedSandbox(plugins=("scratch_tabs", "scratch_driver"))
         self.run_xed('def scenario(d):\n    d.window.get_documents()[0].insert_at_cursor("solo")\n    yield 2600\n' + QUIT)
@@ -167,7 +166,6 @@ def scenario(d):
 def scenario(d):
     yield 500
     [x for x in d.window.get_documents() if not x.is_untitled()][0].insert_at_cursor("edit ")
-    d.new_tab("")  # Restore Tabs closes the first new tab after launching with a file
     d.new_tab("keep")
     yield 300
     d.action("FileQuit")
@@ -234,7 +232,7 @@ def scenario(d):
     w2 = [w for w in d.windows() if w != d.window][0]
     d.close_window(w2)
     yield 1500
-    d.log(dialog=d.dialog() is not None, windows=len(d.windows()), w1=[t["text"] for t in d.tabs()])
+    d.log(dialog=d.dialog() is not None, windows=len(d.windows()), w1=[t["text"] for t in d.tabs() if t["text"]])
 ''' + CLOSE_WINDOW)
         state = last(entries, "windows")
         self.assertFalse(state["dialog"])
@@ -292,7 +290,7 @@ def scenario(d):
     def test_m7_save_as_turns_note_into_file(self):
         entries = self.save_as(cancel=False)
         self.assertEqual((self.sb.root / "x.txt").read_text(), "x\n")
-        self.assertEqual([t["title"] for t in last(entries, "tabs")["tabs"]], ["x.txt"])
+        self.assertEqual([t["title"] for t in last(entries, "tabs")["tabs"] if t["text"]], ["x.txt"])
         self.assertEqual(last(entries, "notes_after_save")["notes_after_save"], [],
                          "hidden copy must go as soon as the file is saved")
         self.assertEqual(self.notes(), ({}, []))
@@ -320,22 +318,18 @@ def scenario(d):
 
 class ReviewRegressionTest(SandboxTest):
     def test_tab_closed_by_another_plugin_keeps_note(self):
-        # Restore Tabs silently closes the first untitled tab arriving in a new window
-        # that already has a document; that is not the user discarding it.
-        self.run_xed('''
+        # A tab closed from code is not the user discarding it.
+        entries = self.run_xed('''
 def scenario(d):
     d.new_tab("one")
-    d.new_tab("two")
-    d.new_tab("three")
+    three = d.new_tab("three")
     yield 2600
-    d.action("DocumentsMoveToNewWindow")
+    d.window.close_tab(three)
     yield 1500
-    w2 = [w for w in d.windows() if w != d.window][0]
-    nb = lambda w: Xed.Tab.get_from_document(w.get_documents()[0]).get_parent()
-    nb(d.window).move_tab(nb(w2), d.tab(len(d.window.get_documents()) - 1), -1)
-    yield 1500
+    d.log(open=[t["text"] for t in d.tabs() if t["text"]])
 ''' + QUIT)
-        self.assertEqual(sorted(self.notes()[0].values()), ["one", "three", "two"])
+        self.assertEqual(last(entries, "open")["open"], ["one"])
+        self.assertEqual(sorted(self.notes()[0].values()), ["one", "three"])
 
     def test_cancelled_quit_with_other_dialog_open_keeps_tabs_unsaved(self):
         named = self.sb.root / "named.txt"
@@ -347,7 +341,6 @@ def scenario(d):
     from gi.repository import Gio
     yield 500
     [x for x in d.window.get_documents() if not x.is_untitled()][0].insert_at_cursor("edit ")
-    d.new_tab("")  # Restore Tabs closes the first new tab after launching with a file
     d.new_tab("keep")
     yield 2600
     d.action("HelpAbout")

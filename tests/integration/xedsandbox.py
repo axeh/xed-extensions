@@ -17,12 +17,12 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-PLUGIN_SRC = REPO / "scratch-tabs"
+PLUGIN_SRCS = (REPO / "restore-tabs", REPO / "scratch-tabs")
 DRIVER_SRC = Path(__file__).resolve().parent / "driver"
 
 
 class XedSandbox:
-    def __init__(self, plugins=("restore-tabs", "scratch_tabs", "scratch_driver")):
+    def __init__(self, plugins=("restore_tabs", "scratch_tabs", "scratch_driver")):
         self.root = Path(tempfile.mkdtemp(prefix="xed-sandbox-"))
         self.home = self.root / "home"
         self.data = self.home / ".local" / "share"
@@ -30,20 +30,22 @@ class XedSandbox:
         plugdir = self.data / "xed" / "plugins"
         plugdir.mkdir(parents=True)
         self.config.mkdir(parents=True)
-        for src in (PLUGIN_SRC, DRIVER_SRC):
+        for src in (*PLUGIN_SRCS, DRIVER_SRC):
             for item in src.iterdir():
                 if item.name != "__pycache__":
                     (plugdir / item.name).symlink_to(item)
         keyfile = self.config / "glib-2.0" / "settings" / "keyfile"
         keyfile.parent.mkdir(parents=True)
         active = ", ".join(f"'{p}'" for p in plugins)
-        # Restore Tabs' schema default is [''], which opens the cwd as a tab.
-        keyfile.write_text(f"[org/x/editor/plugins]\nactive-plugins=[{active}]\n\n"
-                           "[com/github/tudo75/xed-restore-tabs-plugin]\nuris=@as []\n")
+        keyfile.write_text(f"[org/x/editor/plugins]\nactive-plugins=[{active}]\n")
 
     @property
     def scratch_dir(self) -> Path:
         return self.data / "xed" / "scratch"
+
+    @property
+    def file_list(self) -> Path:
+        return self.data / "xed" / "restore-tabs.json"
 
     def run(self, scenario: str, args=(), timeout=30, extra_env=None):
         """Launch xed with ``scenario`` (source text). Returns (log entries, stderr)."""
